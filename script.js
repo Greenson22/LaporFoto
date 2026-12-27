@@ -139,11 +139,120 @@ function updateGlobalSettings() {
 }
 
 function printReport() {
-  try {
-    window.print();
-  } catch (err) {
-    showToast("Tidak dapat membuka dialog cetak di browser ini.");
+  const modal = document.getElementById("printModal");
+  if (!modal) {
+    try {
+      window.print();
+    } catch (err) {
+      showToast("Tidak dapat membuka dialog cetak di browser ini.");
+    }
+    return;
   }
+  modal.classList.remove("hidden");
+  modal.classList.add("flex");
+}
+
+function closePrintModal() {
+  const modal = document.getElementById("printModal");
+  if (!modal) return;
+  modal.classList.add("hidden");
+  modal.classList.remove("flex");
+}
+
+function compressImageElementForPrint(img, maxWidth = 1000, quality = 0.68) {
+  return new Promise((resolve) => {
+    const originalSrc = img.src;
+    if (!originalSrc) {
+      resolve(null);
+      return;
+    }
+
+    const doCompress = () => {
+      try {
+        const natW = img.naturalWidth;
+        const natH = img.naturalHeight;
+        if (!natW || !natH) {
+          resolve(null);
+          return;
+        }
+        const scale = natW > maxWidth ? maxWidth / natW : 1;
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.max(1, Math.round(natW * scale));
+        canvas.height = Math.max(1, Math.round(natH * scale));
+        const ctx = canvas.getContext("2d");
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        const compressedUrl = canvas.toDataURL("image/jpeg", quality);
+        resolve({ img, originalSrc, compressedUrl });
+      } catch (err) {
+        // Lewati jika gambar lintas domain (CORS tainted canvas)
+        resolve(null);
+      }
+    };
+
+    if (img.complete) {
+      doCompress();
+    } else {
+      img.addEventListener("load", doCompress, { once: true });
+      img.addEventListener("error", () => resolve(null), { once: true });
+    }
+  });
+}
+
+async function executePrint() {
+  const selected =
+    document.querySelector('input[name="printQuality"]:checked')?.value ||
+    "original";
+  const btn = document.getElementById("confirmPrintBtn");
+
+  if (selected === "original") {
+    closePrintModal();
+    try {
+      window.print();
+    } catch (err) {
+      showToast("Tidak dapat membuka dialog cetak di browser ini.");
+    }
+    return;
+  }
+
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = "Mengompresi foto...";
+  }
+
+  const imgs = Array.from(document.querySelectorAll("#reportSheet img"));
+  const results = await Promise.all(
+    imgs.map((img) => compressImageElementForPrint(img, 1000, 0.68)),
+  );
+  const replaced = results.filter(Boolean);
+
+  replaced.forEach(({ img, compressedUrl }) => {
+    img.src = compressedUrl;
+  });
+
+  if (btn) {
+    btn.disabled = false;
+    btn.textContent = "Lanjutkan Cetak / PDF";
+  }
+  closePrintModal();
+
+  const restoreOriginals = () => {
+    replaced.forEach(({ img, originalSrc }) => {
+      img.src = originalSrc;
+    });
+  };
+  window.addEventListener("afterprint", restoreOriginals, { once: true });
+
+  // Beri jeda singkat agar browser merender gambar hasil kompresi
+  setTimeout(() => {
+    try {
+      window.print();
+    } catch (err) {
+      restoreOriginals();
+      showToast("Tidak dapat membuka dialog cetak di browser ini.");
+    }
+  }, 100);
 }
 
 function openResetConfirm() {
