@@ -179,7 +179,7 @@ function renderReport() {
 
   state.sections.forEach((sec, secIndex) => {
     const secEl = document.createElement("section");
-    if (sec.pageBreak && secIndex > 0) {
+    if (secIndex > 0) {
       secEl.classList.add("page-break-before");
     }
 

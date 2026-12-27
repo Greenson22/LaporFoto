@@ -118,10 +118,18 @@ body {
   opacity: 1;
 }
 
-/* Page Break Manual */
+/* Header kedua dan seterusnya selalu di baris / halaman baru */
 .page-break-before {
+  display: block;
+  width: 100%;
+  clear: both;
+  margin-top: 28px;
   border-top: 2px dashed #94a3b8;
-  padding-top: 16px;
+  padding-top: 20px;
+}
+
+.page-break-before .section-header {
+  margin-top: 0;
 }
 
 /* Responsive untuk layar HP */
