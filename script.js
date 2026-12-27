@@ -357,7 +357,7 @@ function renderReport() {
           : "object-cover";
 
       card.innerHTML = `
-      <div class="photo-frame">
+      <div class="photo-frame cursor-zoom-in" onclick="openPhotoPreview('${sec.id}', '${ph.id}')" title="Klik untuk melihat & zoom foto">
         <img src="${ph.src}" alt="${escapeHtml(ph.name)}" class="${imgFitClass}" onerror="this.src='https://placehold.co/600x800/e2e8f0/475569?text=Foto+Tidak+Ditemukan'" />
         <div class="member-name-label" style="font-size: ${state.settings.labelSize}px; color: ${state.settings.labelColor};">
           ${escapeHtml(ph.name)}
@@ -1234,7 +1234,7 @@ function renderStaging() {
     });
 
     item.innerHTML = `
-      <div class="aspect-[3/4] w-full overflow-hidden rounded bg-slate-100">
+      <div class="aspect-[3/4] w-full overflow-hidden rounded bg-slate-100 cursor-zoom-in" onclick="openPhotoPreview('${STAGING_ID}', '${ph.id}')" title="Klik untuk melihat & zoom foto">
         <img src="${ph.src}" alt="${escapeHtml(ph.name)}" class="w-full h-full object-cover pointer-events-none" />
       </div>
       <div class="mt-1 text-[11px] font-semibold text-slate-700 truncate text-center" title="${escapeHtml(ph.name)}">${escapeHtml(ph.name)}</div>
@@ -1264,12 +1264,127 @@ function initStagingDropZone() {
   });
 }
 
+// =========================================================================
+// PRATINJAU FOTO (LIGHTBOX DENGAN ZOOM IN / OUT & PAN MOUSE)
+// =========================================================================
+let previewZoom = 100;
+let previewPanX = 0;
+let previewPanY = 0;
+let isPanningPreview = false;
+let panStartX = 0;
+let panStartY = 0;
+
+function updatePreviewTransform() {
+  const img = document.getElementById("previewPhotoImg");
+  if (!img) return;
+  img.style.transform = `translate(${previewPanX}px, ${previewPanY}px) scale(${previewZoom / 100})`;
+  img.style.cursor =
+    previewZoom > 100 ? (isPanningPreview ? "grabbing" : "grab") : "default";
+}
+
+function setPreviewZoom(value) {
+  previewZoom = Math.min(400, Math.max(50, Math.round(value)));
+  if (previewZoom <= 100) {
+    previewPanX = 0;
+    previewPanY = 0;
+  }
+  updatePreviewTransform();
+  const label = document.getElementById("previewZoomVal");
+  if (label) label.textContent = previewZoom + "%";
+}
+
+function changePreviewZoom(delta) {
+  setPreviewZoom(previewZoom + delta);
+}
+
+function initPreviewMouseControls() {
+  const viewport = document.getElementById("previewViewport");
+  const img = document.getElementById("previewPhotoImg");
+  if (!viewport || !img) return;
+
+  // Zoom in / out menggunakan scroll mouse
+  viewport.addEventListener(
+    "wheel",
+    (e) => {
+      e.preventDefault();
+      changePreviewZoom(e.deltaY < 0 ? 15 : -15);
+    },
+    { passive: false },
+  );
+
+  // Geser (pan) foto menggunakan drag mouse saat di-zoom
+  img.addEventListener("mousedown", (e) => {
+    if (previewZoom <= 100) return;
+    e.preventDefault();
+    isPanningPreview = true;
+    panStartX = e.clientX - previewPanX;
+    panStartY = e.clientY - previewPanY;
+    updatePreviewTransform();
+  });
+
+  window.addEventListener("mousemove", (e) => {
+    if (!isPanningPreview) return;
+    previewPanX = e.clientX - panStartX;
+    previewPanY = e.clientY - panStartY;
+    updatePreviewTransform();
+  });
+
+  window.addEventListener("mouseup", () => {
+    if (!isPanningPreview) return;
+    isPanningPreview = false;
+    updatePreviewTransform();
+  });
+}
+
+function openPhotoPreview(sectionId, photoId) {
+  let photo = null;
+  if (sectionId === STAGING_ID) {
+    photo = state.staging.find((p) => p.id === photoId);
+  } else {
+    const sec = state.sections.find((s) => s.id === sectionId);
+    photo = sec?.photos.find((p) => p.id === photoId);
+  }
+  if (!photo) return;
+
+  const modal = document.getElementById("photoPreviewModal");
+  const img = document.getElementById("previewPhotoImg");
+  const title = document.getElementById("previewPhotoTitle");
+  if (!modal || !img || !title) return;
+
+  img.src = photo.src;
+  title.textContent = photo.name || "Pratinjau Foto";
+  previewPanX = 0;
+  previewPanY = 0;
+  setPreviewZoom(100);
+
+  modal.classList.remove("hidden");
+  modal.classList.add("flex");
+}
+
+function closePhotoPreview() {
+  const modal = document.getElementById("photoPreviewModal");
+  if (!modal) return;
+  isPanningPreview = false;
+  modal.classList.add("hidden");
+  modal.classList.remove("flex");
+}
+
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") {
+    const modal = document.getElementById("photoPreviewModal");
+    if (modal && !modal.classList.contains("hidden")) {
+      closePhotoPreview();
+    }
+  }
+});
+
 // Inisialisasi awal saat halaman dimuat
 window.addEventListener("DOMContentLoaded", () => {
   applyPaperSize(state.settings.paperSize);
   applyGridCols(state.settings.gridCols || 2);
   setPaperZoom(paperZoom);
   initStagingDropZone();
+  initPreviewMouseControls();
   renderReport();
   renderStaging();
 });
