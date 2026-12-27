@@ -3,11 +3,22 @@
 // =========================================================================
 const uid = () => "id_" + Math.random().toString(36).slice(2, 10);
 
+const PAPER_SIZES = {
+  a4: { label: "A4", width: "210mm", height: "297mm" },
+  f4: { label: "F4 / Folio", width: "215mm", height: "330mm" },
+  letter: { label: "Letter", width: "215.9mm", height: "279.4mm" },
+  legal: { label: "Legal", width: "215.9mm", height: "355.6mm" },
+  a5: { label: "A5", width: "148mm", height: "210mm" },
+  a3: { label: "A3", width: "297mm", height: "420mm" },
+};
+
 let state = {
+  projectName: "Laporan Kelompok Tani",
   settings: {
     labelSize: 18,
     labelColor: "#ffffff",
     photoFit: "cover",
+    paperSize: "a4",
   },
   sections: [
     {
@@ -78,16 +89,36 @@ document.getElementById("confirmYesBtn").addEventListener("click", () => {
 // =========================================================================
 // PENGATURAN GLOBAL (Ukuran/Warna Nama & Mode Foto)
 // =========================================================================
+function applyPaperSize(paperKey) {
+  const paper = PAPER_SIZES[paperKey] || PAPER_SIZES.a4;
+  const sheet = document.getElementById("reportSheet");
+  if (sheet) {
+    sheet.style.maxWidth = paper.width;
+    sheet.style.minHeight = paper.height;
+  }
+
+  let styleEl = document.getElementById("dynamicPageStyle");
+  if (!styleEl) {
+    styleEl = document.createElement("style");
+    styleEl.id = "dynamicPageStyle";
+    document.head.appendChild(styleEl);
+  }
+  styleEl.textContent = `@page { size: ${paper.width} ${paper.height} portrait; margin: 10mm; }`;
+}
+
 function updateGlobalSettings() {
   const size = Number(document.getElementById("labelSize").value);
   const color = document.getElementById("labelColor").value;
   const fit = document.getElementById("photoFit").value;
+  const paperSize = document.getElementById("paperSize").value;
 
   state.settings.labelSize = size;
   state.settings.labelColor = color;
   state.settings.photoFit = fit;
+  state.settings.paperSize = paperSize;
 
   document.getElementById("labelSizeVal").textContent = size + "px";
+  applyPaperSize(paperSize);
   renderReport();
 }
 
@@ -761,7 +792,119 @@ function swapPhotos(srcSecId, srcPhotoId, dstSecId, dstPhotoId) {
   showToast("Urutan foto ditukar.");
 }
 
+// =========================================================================
+// SIMPAN & MUAT PROYEK (.JSON)
+// =========================================================================
+function slugifyFilename(name) {
+  return (
+    String(name || "laporan-proyek")
+      .toLowerCase()
+      .replace(/[^a-z0-9\s-_]/g, "")
+      .trim()
+      .replace(/\s+/g, "-") || "laporan-proyek"
+  );
+}
+
+function openSaveProjectModal() {
+  const modal = document.getElementById("saveProjectModal");
+  const input = document.getElementById("projectNameInput");
+  input.value = state.projectName || "Laporan Kelompok Tani";
+  modal.classList.remove("hidden");
+  modal.classList.add("flex");
+  setTimeout(() => {
+    input.focus();
+    input.select();
+  }, 50);
+}
+
+function closeSaveProjectModal() {
+  const modal = document.getElementById("saveProjectModal");
+  modal.classList.add("hidden");
+  modal.classList.remove("flex");
+}
+
+function saveProjectToFile(e) {
+  e.preventDefault();
+  const input = document.getElementById("projectNameInput");
+  const name = input.value.trim();
+  if (!name) return;
+
+  state.projectName = name;
+
+  const payload = {
+    version: 1,
+    savedAt: new Date().toISOString(),
+    projectName: name,
+    settings: state.settings,
+    sections: state.sections,
+  };
+
+  const blob = new Blob([JSON.stringify(payload, null, 2)], {
+    type: "application/json",
+  });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `${slugifyFilename(name)}.json`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+
+  closeSaveProjectModal();
+  showToast(`Proyek "${name}" berhasil disimpan.`);
+}
+
+function triggerLoadProject() {
+  const input = document.getElementById("loadProjectInput");
+  input.value = "";
+  input.click();
+}
+
+function syncSettingsControls() {
+  document.getElementById("labelSize").value = state.settings.labelSize;
+  document.getElementById("labelSizeVal").textContent =
+    state.settings.labelSize + "px";
+  document.getElementById("labelColor").value = state.settings.labelColor;
+  document.getElementById("photoFit").value = state.settings.photoFit;
+  document.getElementById("paperSize").value = state.settings.paperSize;
+  applyPaperSize(state.settings.paperSize);
+}
+
+function loadProjectFile(e) {
+  const file = e.target.files?.[0];
+  if (!file) return;
+
+  const reader = new FileReader();
+  reader.onload = (ev) => {
+    try {
+      const data = JSON.parse(ev.target.result);
+      if (!data || !Array.isArray(data.sections)) {
+        showToast("Format file proyek tidak valid.");
+        return;
+      }
+
+      state.projectName = data.projectName || file.name.replace(/\.json$/i, "");
+      state.settings = {
+        labelSize: Number(data.settings?.labelSize) || 18,
+        labelColor: data.settings?.labelColor || "#ffffff",
+        photoFit: data.settings?.photoFit || "cover",
+        paperSize: data.settings?.paperSize || "a4",
+      };
+      state.sections = data.sections;
+
+      syncSettingsControls();
+      renderReport();
+      showToast(`Proyek "${state.projectName}" berhasil dimuat.`);
+    } catch (err) {
+      showToast("Gagal membaca file proyek (.json).");
+    }
+  };
+  reader.readAsText(file);
+}
+
 // Inisialisasi awal saat halaman dimuat
 window.addEventListener("DOMContentLoaded", () => {
+  applyPaperSize(state.settings.paperSize);
   renderReport();
 });
