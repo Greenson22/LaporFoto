@@ -177,9 +177,36 @@ function escapeHtml(str) {
     .replace(/"/g, "&quot;");
 }
 
+function updateMemberNameSuggestions() {
+  const datalist = document.getElementById("memberNameSuggestions");
+  if (!datalist) return;
+
+  const uniqueMap = new Map();
+  const addName = (raw) => {
+    const clean = String(raw || "").trim();
+    if (!clean) return;
+    const key = clean.toLowerCase();
+    if (!uniqueMap.has(key)) uniqueMap.set(key, clean);
+  };
+
+  state.sections.forEach((sec) => {
+    (sec.photos || []).forEach((ph) => addName(ph.name));
+  });
+  (state.staging || []).forEach((ph) => addName(ph.name));
+
+  const names = Array.from(uniqueMap.values()).sort((a, b) =>
+    a.localeCompare(b, "id", { sensitivity: "base" }),
+  );
+
+  datalist.innerHTML = names
+    .map((name) => `<option value="${escapeHtml(name)}"></option>`)
+    .join("");
+}
+
 function renderReport() {
   const container = document.getElementById("reportSheet");
   container.innerHTML = "";
+  updateMemberNameSuggestions();
 
   if (state.sections.length === 0) {
     container.innerHTML = `
@@ -206,6 +233,15 @@ function renderReport() {
       (secIndex === 0 ? " first-section" : "");
     headerEl.innerHTML = `
     <div class="hover-actions no-print absolute right-0 top-0 flex items-center gap-1 bg-white/95 rounded-lg border border-slate-200 p-1 shadow-sm">
+      <select
+        title="Urutkan foto di bagian ini"
+        onchange="setSectionSortMode('${sec.id}', this.value)"
+        class="text-xs font-semibold text-slate-700 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded px-1.5 py-1 focus:outline-none focus:ring-2 focus:ring-emerald-500 cursor-pointer"
+      >
+        <option value="manual" ${!sec.sortMode || sec.sortMode === "manual" ? "selected" : ""}>Manual</option>
+        <option value="asc" ${sec.sortMode === "asc" ? "selected" : ""}>A–Z</option>
+        <option value="desc" ${sec.sortMode === "desc" ? "selected" : ""}>Z–A</option>
+      </select>
       ${
         secIndex > 0
           ? `<button title="Geser bagian ke atas" onclick="moveSection('${sec.id}', -1)" class="p-1.5 rounded hover:bg-slate-100 text-slate-600 cursor-pointer">
@@ -830,6 +866,39 @@ function movePhotoToStaging(srcSecId, srcPhotoId) {
   showToast("Foto disimpan ke Laci Sementara.");
 }
 
+function sortSectionPhotos(sec) {
+  if (!sec || !Array.isArray(sec.photos)) return;
+  if (sec.sortMode === "asc") {
+    sec.photos.sort((a, b) =>
+      String(a.name || "").localeCompare(String(b.name || ""), "id", {
+        sensitivity: "base",
+      }),
+    );
+  } else if (sec.sortMode === "desc") {
+    sec.photos.sort((a, b) =>
+      String(b.name || "").localeCompare(String(a.name || ""), "id", {
+        sensitivity: "base",
+      }),
+    );
+  }
+}
+
+function setSectionSortMode(sectionId, mode) {
+  const sec = state.sections.find((s) => s.id === sectionId);
+  if (!sec) return;
+  sec.sortMode = mode || "manual";
+  if (sec.sortMode === "asc" || sec.sortMode === "desc") {
+    sortSectionPhotos(sec);
+    renderReport();
+    showToast(
+      `Foto "${sec.title}" diurutkan ${sec.sortMode === "asc" ? "A–Z" : "Z–A"}.`,
+    );
+  } else {
+    renderReport();
+    showToast(`Urutan "${sec.title}" diatur ke Manual.`);
+  }
+}
+
 function insertStagingPhotoAt(srcPhotoId, dstSecId, targetIndex) {
   const dstSec = state.sections.find((s) => s.id === dstSecId);
   if (!dstSec) return;
@@ -838,6 +907,7 @@ function insertStagingPhotoAt(srcPhotoId, dstSecId, targetIndex) {
   const [moved] = state.staging.splice(srcIdx, 1);
   const clampedIdx = Math.max(0, Math.min(targetIndex, dstSec.photos.length));
   dstSec.photos.splice(clampedIdx, 0, moved);
+  dstSec.sortMode = "manual";
   renderReport();
   renderStaging();
 
@@ -910,6 +980,8 @@ function swapPhotos(srcSecId, srcPhotoId, dstSecId, dstPhotoId) {
   const temp = srcSec.photos[srcIdx];
   srcSec.photos[srcIdx] = dstSec.photos[dstIdx];
   dstSec.photos[dstIdx] = temp;
+  srcSec.sortMode = "manual";
+  dstSec.sortMode = "manual";
 
   renderReport();
   showToast("Urutan foto ditukar.");
@@ -959,6 +1031,7 @@ function saveProjectToFile(e) {
     savedAt: new Date().toISOString(),
     projectName: name,
     settings: state.settings,
+    staging: state.staging,
     sections: state.sections,
   };
 
