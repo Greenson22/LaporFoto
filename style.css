@@ -177,6 +177,7 @@ body {
     padding: 0 !important;
     box-shadow: none !important;
     border-radius: 0 !important;
+    zoom: 1 !important;
   }
 
   .section-header {

@@ -903,8 +903,56 @@ function loadProjectFile(e) {
   reader.readAsText(file);
 }
 
+// =========================================================================
+// ZOOM KERTAS & TOGGLE TOOLBAR
+// =========================================================================
+let paperZoom = 100;
+let isToolbarCollapsed = false;
+
+function setPaperZoom(value) {
+  paperZoom = Math.min(200, Math.max(50, Math.round(value)));
+  const sheet = document.getElementById("reportSheet");
+  if (sheet) {
+    sheet.style.zoom = (paperZoom / 100).toString();
+  }
+  const zoomLabel = document.getElementById("paperZoomVal");
+  if (zoomLabel) zoomLabel.textContent = paperZoom + "%";
+  const floatingZoomLabel = document.getElementById("floatingZoomVal");
+  if (floatingZoomLabel) floatingZoomLabel.textContent = paperZoom + "%";
+}
+
+function changePaperZoom(delta) {
+  setPaperZoom(paperZoom + delta);
+}
+
+function toggleToolbar() {
+  isToolbarCollapsed = !isToolbarCollapsed;
+  const header = document.getElementById("mainToolbar");
+  const openBtn = document.getElementById("openToolbarBtn");
+  const floatingZoom = document.getElementById("floatingZoomCtrl");
+
+  if (isToolbarCollapsed) {
+    header.classList.add("hidden");
+    openBtn.classList.remove("hidden");
+    openBtn.classList.add("inline-flex");
+    if (floatingZoom) {
+      floatingZoom.classList.remove("hidden");
+      floatingZoom.classList.add("inline-flex");
+    }
+  } else {
+    header.classList.remove("hidden");
+    openBtn.classList.add("hidden");
+    openBtn.classList.remove("inline-flex");
+    if (floatingZoom) {
+      floatingZoom.classList.add("hidden");
+      floatingZoom.classList.remove("inline-flex");
+    }
+  }
+}
+
 // Inisialisasi awal saat halaman dimuat
 window.addEventListener("DOMContentLoaded", () => {
   applyPaperSize(state.settings.paperSize);
+  setPaperZoom(paperZoom);
   renderReport();
 });
