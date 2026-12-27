@@ -21,6 +21,7 @@ let state = {
     labelColor: "#ffffff",
     photoFit: "cover",
     paperSize: "a4",
+    gridCols: 2,
   },
   staging: [],
   sections: [
@@ -109,19 +110,31 @@ function applyPaperSize(paperKey) {
   styleEl.textContent = `@page { size: ${paper.width} ${paper.height} portrait; margin: 10mm; }`;
 }
 
+function applyGridCols(cols) {
+  const safeCols = Math.min(6, Math.max(1, Number(cols) || 2));
+  const sheet = document.getElementById("reportSheet");
+  if (sheet) {
+    sheet.style.setProperty("--grid-cols", String(safeCols));
+  }
+}
+
 function updateGlobalSettings() {
   const size = Number(document.getElementById("labelSize").value);
   const color = document.getElementById("labelColor").value;
   const fit = document.getElementById("photoFit").value;
   const paperSize = document.getElementById("paperSize").value;
+  const gridColsEl = document.getElementById("gridCols");
+  const gridCols = gridColsEl ? Number(gridColsEl.value) || 2 : 2;
 
   state.settings.labelSize = size;
   state.settings.labelColor = color;
   state.settings.photoFit = fit;
   state.settings.paperSize = paperSize;
+  state.settings.gridCols = gridCols;
 
   document.getElementById("labelSizeVal").textContent = size + "px";
   applyPaperSize(paperSize);
+  applyGridCols(gridCols);
   renderReport();
 }
 
@@ -253,24 +266,53 @@ function renderReport() {
       card.addEventListener("dragend", () => {
         card.classList.remove("dragging");
         document
-          .querySelectorAll(".drag-over")
-          .forEach((el) => el.classList.remove("drag-over"));
+          .querySelectorAll(
+            ".drag-over, .drop-insert-before, .drop-insert-after",
+          )
+          .forEach((el) =>
+            el.classList.remove(
+              "drag-over",
+              "drop-insert-before",
+              "drop-insert-after",
+            ),
+          );
         dragPayload = null;
       });
       card.addEventListener("dragover", (e) => {
         e.preventDefault();
-        if (dragPayload && dragPayload.photoId !== ph.id) {
+        if (!dragPayload || dragPayload.photoId === ph.id) return;
+        if (dragPayload.secId === STAGING_ID) {
+          const rect = card.getBoundingClientRect();
+          const isBefore = e.clientX < rect.left + rect.width / 2;
+          card.classList.toggle("drop-insert-before", isBefore);
+          card.classList.toggle("drop-insert-after", !isBefore);
+          card.classList.remove("drag-over");
+        } else {
           card.classList.add("drag-over");
         }
       });
       card.addEventListener("dragleave", () => {
-        card.classList.remove("drag-over");
+        card.classList.remove(
+          "drag-over",
+          "drop-insert-before",
+          "drop-insert-after",
+        );
       });
       card.addEventListener("drop", (e) => {
         e.preventDefault();
-        card.classList.remove("drag-over");
+        const isBefore = card.classList.contains("drop-insert-before");
+        card.classList.remove(
+          "drag-over",
+          "drop-insert-before",
+          "drop-insert-after",
+        );
         if (!dragPayload || dragPayload.photoId === ph.id) return;
-        swapPhotos(dragPayload.secId, dragPayload.photoId, sec.id, ph.id);
+        if (dragPayload.secId === STAGING_ID) {
+          const targetIdx = isBefore ? phIndex : phIndex + 1;
+          insertStagingPhotoAt(dragPayload.photoId, sec.id, targetIdx);
+        } else {
+          swapPhotos(dragPayload.secId, dragPayload.photoId, sec.id, ph.id);
+        }
       });
 
       const imgFitClass =
@@ -788,6 +830,29 @@ function movePhotoToStaging(srcSecId, srcPhotoId) {
   showToast("Foto disimpan ke Laci Sementara.");
 }
 
+function insertStagingPhotoAt(srcPhotoId, dstSecId, targetIndex) {
+  const dstSec = state.sections.find((s) => s.id === dstSecId);
+  if (!dstSec) return;
+  const srcIdx = state.staging.findIndex((p) => p.id === srcPhotoId);
+  if (srcIdx === -1) return;
+  const [moved] = state.staging.splice(srcIdx, 1);
+  const clampedIdx = Math.max(0, Math.min(targetIndex, dstSec.photos.length));
+  dstSec.photos.splice(clampedIdx, 0, moved);
+  renderReport();
+  renderStaging();
+
+  // Beri animasi masuk pada kartu foto yang baru disisipkan
+  const newCard = document.querySelector(
+    `.photo-card[data-photo-id="${moved.id}"]`,
+  );
+  if (newCard) {
+    newCard.classList.add("photo-card-enter");
+  }
+  showToast(
+    `Foto disisipkan ke "${dstSec.title}" (urutan ke-${clampedIdx + 1}).`,
+  );
+}
+
 function deleteStagingPhoto(photoId) {
   const ph = state.staging.find((p) => p.id === photoId);
   if (!ph) return;
@@ -926,7 +991,12 @@ function syncSettingsControls() {
   document.getElementById("labelColor").value = state.settings.labelColor;
   document.getElementById("photoFit").value = state.settings.photoFit;
   document.getElementById("paperSize").value = state.settings.paperSize;
+  const gridColsEl = document.getElementById("gridCols");
+  if (gridColsEl) {
+    gridColsEl.value = String(state.settings.gridCols || 2);
+  }
   applyPaperSize(state.settings.paperSize);
+  applyGridCols(state.settings.gridCols || 2);
 }
 
 function loadProjectFile(e) {
@@ -948,6 +1018,7 @@ function loadProjectFile(e) {
         labelColor: data.settings?.labelColor || "#ffffff",
         photoFit: data.settings?.photoFit || "cover",
         paperSize: data.settings?.paperSize || "a4",
+        gridCols: Number(data.settings?.gridCols) || 2,
       };
       state.sections = data.sections;
       state.staging = Array.isArray(data.staging) ? data.staging : [];
@@ -1063,9 +1134,16 @@ function renderStaging() {
     item.addEventListener("dragend", () => {
       item.classList.remove("opacity-50");
       document
-        .querySelectorAll(".drag-over, .staging-drop-active")
+        .querySelectorAll(
+          ".drag-over, .staging-drop-active, .drop-insert-before, .drop-insert-after",
+        )
         .forEach((el) => {
-          el.classList.remove("drag-over", "staging-drop-active");
+          el.classList.remove(
+            "drag-over",
+            "staging-drop-active",
+            "drop-insert-before",
+            "drop-insert-after",
+          );
         });
       dragPayload = null;
     });
@@ -1104,6 +1182,7 @@ function initStagingDropZone() {
 // Inisialisasi awal saat halaman dimuat
 window.addEventListener("DOMContentLoaded", () => {
   applyPaperSize(state.settings.paperSize);
+  applyGridCols(state.settings.gridCols || 2);
   setPaperZoom(paperZoom);
   initStagingDropZone();
   renderReport();

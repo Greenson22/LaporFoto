@@ -276,6 +276,25 @@
               </select>
             </div>
 
+            <!-- Pengaturan Jumlah Foto per Baris -->
+            <div class="flex items-center gap-2">
+              <label for="gridCols" class="font-medium text-slate-600"
+                >Foto/Baris:</label
+              >
+              <select
+                id="gridCols"
+                onchange="updateGlobalSettings()"
+                class="px-2 py-1 rounded-md border border-slate-300 bg-white text-slate-700 font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500"
+              >
+                <option value="1">1</option>
+                <option value="2" selected>2</option>
+                <option value="3">3</option>
+                <option value="4">4</option>
+                <option value="5">5</option>
+                <option value="6">6</option>
+              </select>
+            </div>
+
             <!-- Kontrol Zoom Kertas -->
             <div class="flex items-center gap-1.5">
               <span class="font-medium text-slate-600">Zoom:</span>
