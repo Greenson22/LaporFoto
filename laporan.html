@@ -1,0 +1,1174 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Generator Laporan Foto Kelompok Tani</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      body {
+        font-family: "Inter", sans-serif;
+        background-color: #eef2f6;
+        color: #1e293b;
+        margin: 0;
+      }
+
+      /* Styling Area Kertas A4 di Layar */
+      .report-sheet {
+        width: 100%;
+        max-width: 210mm;
+        min-height: 297mm;
+        background: #ffffff;
+        margin: 0 auto;
+        padding: 14mm 12mm;
+        box-shadow: 0 12px 32px rgba(15, 23, 42, 0.12);
+        border-radius: 6px;
+        box-sizing: border-box;
+      }
+
+      /* Header Bagian */
+      .section-header {
+        border-bottom: 1.5px solid #cbd5e1;
+        padding-bottom: 6px;
+        margin-bottom: 14px;
+        margin-top: 20px;
+        position: relative;
+        break-after: avoid;
+        page-break-after: avoid;
+      }
+
+      .section-header.first-section {
+        margin-top: 0;
+      }
+
+      /* Grid Foto 2x2 */
+      .photo-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 14px;
+      }
+
+      /* Kartu / Bingkai Foto Persis Seperti Contoh PDF */
+      .photo-card {
+        background: #ffffff;
+        padding: 6px;
+        border: 1px solid #e2e8f0;
+        box-shadow: 0 4px 10px rgba(0, 0, 0, 0.14);
+        position: relative;
+        break-inside: avoid;
+        page-break-inside: avoid;
+        transition:
+          transform 0.15s ease,
+          box-shadow 0.15s ease;
+      }
+
+      .photo-card.dragging {
+        opacity: 0.45;
+        transform: scale(0.98);
+        border: 2px dashed #16a34a;
+      }
+
+      .photo-card.drag-over {
+        border: 2px solid #16a34a;
+        box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.25);
+      }
+
+      /* Wadah rasio potret agar seragam & teks GPS bawah tetap aman */
+      .photo-frame {
+        position: relative;
+        width: 100%;
+        aspect-ratio: 3 / 4;
+        background-color: #f8fafc;
+        overflow: hidden;
+      }
+
+      .photo-frame img {
+        width: 100%;
+        height: 100%;
+        display: block;
+      }
+
+      /* Label Nama di Pojok Kanan Atas */
+      .member-name-label {
+        position: absolute;
+        top: 10px;
+        right: 12px;
+        max-width: 85%;
+        text-align: right;
+        font-weight: 800;
+        line-height: 1.2;
+        pointer-events: none;
+        text-shadow:
+          0 1px 3px rgba(0, 0, 0, 0.95),
+          0 0 8px rgba(0, 0, 0, 0.75);
+        word-wrap: break-word;
+      }
+
+      /* Tombol Aksi Hover pada Header & Foto */
+      .hover-actions {
+        opacity: 0;
+        transition: opacity 0.18s ease;
+      }
+
+      .section-header:hover .hover-actions,
+      .photo-card:hover .hover-actions {
+        opacity: 1;
+      }
+
+      /* Page Break Manual */
+      .page-break-before {
+        border-top: 2px dashed #94a3b8;
+        padding-top: 16px;
+      }
+
+      /* Responsive untuk layar HP */
+      @media (max-width: 640px) {
+        .report-sheet {
+          padding: 16px 12px;
+          min-height: auto;
+        }
+        .photo-grid {
+          gap: 10px;
+        }
+        .hover-actions {
+          opacity: 1;
+        }
+      }
+
+      /* ATURAN CETAK KE PDF (A4) */
+      @page {
+        size: A4 portrait;
+        margin: 10mm;
+      }
+
+      @media print {
+        body {
+          background: #ffffff !important;
+          -webkit-print-color-adjust: exact !important;
+          print-color-adjust: exact !important;
+        }
+
+        .no-print {
+          display: none !important;
+        }
+
+        .print-wrapper {
+          padding: 0 !important;
+          margin: 0 !important;
+          max-width: 100% !important;
+        }
+
+        .report-sheet {
+          max-width: 100% !important;
+          width: 100% !important;
+          min-height: auto !important;
+          margin: 0 !important;
+          padding: 0 !important;
+          box-shadow: none !important;
+          border-radius: 0 !important;
+        }
+
+        .section-header {
+          margin-top: 8px;
+          margin-bottom: 10px;
+        }
+
+        .page-break-before {
+          break-before: page !important;
+          page-break-before: always !important;
+          border-top: none !important;
+          padding-top: 0 !important;
+          margin-top: 0 !important;
+        }
+
+        .photo-grid {
+          gap: 12px;
+        }
+
+        .photo-card {
+          box-shadow: 0 2px 6px rgba(0, 0, 0, 0.18) !important;
+          border: 1px solid #d1d5db !important;
+          break-inside: avoid !important;
+          page-break-inside: avoid !important;
+        }
+
+        .hover-actions,
+        .empty-slot-hint {
+          display: none !important;
+        }
+      }
+    </style>
+  </head>
+  <body class="min-h-screen flex flex-col">
+    <!-- Notifikasi Toast (Pengganti alert()) -->
+    <div
+      id="toast"
+      class="no-print fixed bottom-5 right-5 z-50 hidden transform transition-all duration-300 bg-slate-900 text-white px-4 py-3 rounded-xl shadow-xl text-sm font-medium flex items-center gap-2"
+    >
+      <span id="toastMessage">Pesan</span>
+    </div>
+
+    <!-- Header & Panel Kontrol Utama (Disembunyikan saat dicetak) -->
+    <header
+      class="no-print bg-white border-b border-slate-200 sticky top-0 z-40 shadow-sm"
+    >
+      <div
+        class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3"
+      >
+        <div class="flex items-center gap-3">
+          <div
+            class="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center shadow-sm"
+          >
+            <!-- Ikon Laporan -->
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              class="w-6 h-6"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+              stroke-width="2"
+            >
+              <path
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"
+              />
+            </svg>
+          </div>
+          <div>
+            <h1
+              class="text-base sm:text-lg font-bold text-slate-800 leading-tight"
+            >
+              Laporan Foto Kelompok Tani
+            </h1>
+            <p class="text-xs text-slate-500">
+              Format A4 Grid 2x2 • Siap Cetak / Simpan PDF
+            </p>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <button
+            onclick="openHeaderModal()"
+            class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-sm font-semibold transition cursor-pointer"
+          >
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              class="w-4 h-4 text-emerald-600"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+              stroke-width="2.5"
+            >
+              <path
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                d="M12 4v16m8-8H4"
+              />
+            </svg>
+            Tambah Header Bagian
+          </button>
+
+          <button
+            onclick="openPhotoModal()"
+            class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold shadow-sm transition cursor-pointer"
+          >
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              class="w-4 h-4"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+              stroke-width="2.5"
+            >
+              <path
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                d="M12 4v16m8-8H4"
+              />
+            </svg>
+            Tambah Foto
+          </button>
+
+          <button
+            onclick="printReport()"
+            class="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold shadow-sm transition cursor-pointer"
+          >
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              class="w-4 h-4"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+              stroke-width="2"
+            >
+              <path
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"
+              />
+            </svg>
+            Cetak / Simpan PDF
+          </button>
+        </div>
+      </div>
+
+      <!-- Bar Pengaturan Cepat -->
+      <div class="bg-slate-50 border-t border-slate-200">
+        <div
+          class="max-w-7xl mx-auto px-4 py-2.5 flex flex-wrap items-center justify-between gap-4 text-xs sm:text-sm"
+        >
+          <div class="flex flex-wrap items-center gap-4">
+            <!-- Pengaturan Ukuran Font Nama -->
+            <div class="flex items-center gap-2">
+              <label for="labelSize" class="font-medium text-slate-600"
+                >Ukuran Nama:</label
+              >
+              <input
+                id="labelSize"
+                type="range"
+                min="14"
+                max="28"
+                value="18"
+                class="w-20 accent-emerald-600"
+                oninput="updateGlobalSettings()"
+              />
+              <span id="labelSizeVal" class="font-semibold text-slate-700 w-9"
+                >18px</span
+              >
+            </div>
+
+            <!-- Pengaturan Warna Teks Nama -->
+            <div class="flex items-center gap-2">
+              <label for="labelColor" class="font-medium text-slate-600"
+                >Warna Nama:</label
+              >
+              <input
+                id="labelColor"
+                type="color"
+                value="#ffffff"
+                class="w-7 h-7 rounded border border-slate-300 cursor-pointer bg-transparent"
+                oninput="updateGlobalSettings()"
+              />
+            </div>
+
+            <!-- Pengaturan Mode Tampilan Foto (Cover vs Contain) -->
+            <div class="flex items-center gap-2">
+              <label for="photoFit" class="font-medium text-slate-600"
+                >Mode Foto:</label
+              >
+              <select
+                id="photoFit"
+                onchange="updateGlobalSettings()"
+                class="px-2 py-1 rounded-md border border-slate-300 bg-white text-slate-700 font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500"
+              >
+                <option value="cover" selected>Penuh (Cover - Rapi)</option>
+                <option value="contain">Utuh (Contain - GPS Aman)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-3 text-slate-500">
+            <span class="hidden md:inline"
+              >Tips: Seret kartu foto untuk menukar urutan.</span
+            >
+            <button
+              onclick="openResetConfirm()"
+              class="text-rose-600 hover:text-rose-700 font-medium underline cursor-pointer"
+            >
+              Reset Semua
+            </button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Area Pratinjau Laporan A4 -->
+    <main class="print-wrapper flex-1 py-6 px-3 sm:px-6">
+      <div id="reportSheet" class="report-sheet">
+        <!-- Konten laporan dirender dinamis oleh JavaScript -->
+      </div>
+    </main>
+
+    <!-- Modal Tambah / Edit Header Bagian -->
+    <div
+      id="headerModal"
+      class="no-print fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4"
+    >
+      <div
+        class="bg-white w-full max-w-md rounded-2xl shadow-2xl border border-slate-100 overflow-hidden"
+      >
+        <div
+          class="px-5 py-4 border-b border-slate-100 flex items-center justify-between"
+        >
+          <h2 id="headerModalTitle" class="text-base font-bold text-slate-800">
+            Tambah Header Bagian Baru
+          </h2>
+          <button
+            onclick="closeHeaderModal()"
+            class="text-slate-400 hover:text-slate-600 cursor-pointer"
+          >
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              class="w-5 h-5"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+              stroke-width="2"
+            >
+              <path
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                d="M6 18L18 6M6 6l12 12"
+              />
+            </svg>
+          </button>
+        </div>
+        <form onsubmit="saveHeader(event)" class="p-5 space-y-4">
+          <input type="hidden" id="editHeaderId" />
+          <div>
+            <label
+              for="headerTitleInput"
+              class="block text-sm font-semibold text-slate-700 mb-1"
+              >Judul Kegiatan</label
+            >
+            <input
+              id="headerTitleInput"
+              type="text"
+              required
+              placeholder="Contoh: Pembersihan Lahan"
+              class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500 text-sm"
+            />
+          </div>
+          <div>
+            <label
+              for="headerSubtitleInput"
+              class="block text-sm font-semibold text-slate-700 mb-1"
+              >Sub-judul / Nama Kelompok</label
+            >
+            <input
+              id="headerSubtitleInput"
+              type="text"
+              placeholder="Contoh: Kelompok Tani Soko Indah"
+              class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500 text-sm"
+            />
+          </div>
+          <div class="flex items-center gap-2.5 pt-1">
+            <input
+              id="headerPageBreakInput"
+              type="checkbox"
+              class="w-4 h-4 rounded text-emerald-600 focus:ring-emerald-500 cursor-pointer"
+            />
+            <label
+              for="headerPageBreakInput"
+              class="text-sm text-slate-700 font-medium cursor-pointer"
+            >
+              Mulai di halaman baru saat dicetak (Page Break)
+            </label>
+          </div>
+          <div class="flex justify-end gap-2 pt-3 border-t border-slate-100">
+            <button
+              type="button"
+              onclick="closeHeaderModal()"
+              class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold cursor-pointer"
+            >
+              Batal
+            </button>
+            <button
+              type="submit"
+              class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold cursor-pointer"
+            >
+              Simpan Bagian
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- Modal Tambah / Edit Foto -->
+    <div
+      id="photoModal"
+      class="no-print fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4"
+    >
+      <div
+        class="bg-white w-full max-w-md rounded-2xl shadow-2xl border border-slate-100 overflow-hidden"
+      >
+        <div
+          class="px-5 py-4 border-b border-slate-100 flex items-center justify-between"
+        >
+          <h2 id="photoModalTitle" class="text-base font-bold text-slate-800">
+            Tambah Foto Anggota
+          </h2>
+          <button
+            onclick="closePhotoModal()"
+            class="text-slate-400 hover:text-slate-600 cursor-pointer"
+          >
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              class="w-5 h-5"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+              stroke-width="2"
+            >
+              <path
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                d="M6 18L18 6M6 6l12 12"
+              />
+            </svg>
+          </button>
+        </div>
+        <form onsubmit="savePhoto(event)" class="p-5 space-y-4">
+          <input type="hidden" id="editPhotoSectionId" />
+          <input type="hidden" id="editPhotoId" />
+
+          <div>
+            <label
+              for="photoSectionSelect"
+              class="block text-sm font-semibold text-slate-700 mb-1"
+              >Masukkan ke Bagian</label
+            >
+            <select
+              id="photoSectionSelect"
+              required
+              class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500 text-sm"
+            ></select>
+          </div>
+
+          <div>
+            <label
+              for="photoMemberName"
+              class="block text-sm font-semibold text-slate-700 mb-1"
+              >Nama Anggota (Tampil di pojok kanan atas)</label
+            >
+            <input
+              id="photoMemberName"
+              type="text"
+              required
+              placeholder="Contoh: Anita Sayow"
+              class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500 text-sm"
+            />
+          </div>
+
+          <div>
+            <label
+              for="photoFileInput"
+              class="block text-sm font-semibold text-slate-700 mb-1"
+              >Pilih File Foto</label
+            >
+            <input
+              id="photoFileInput"
+              type="file"
+              accept="image/*"
+              class="w-full text-sm text-slate-600 file:mr-3 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-emerald-50 file:text-emerald-700 hover:file:bg-emerald-100 cursor-pointer"
+              onchange="previewSelectedFile(event)"
+            />
+            <p id="photoFileHint" class="text-xs text-slate-500 mt-1">
+              Bisa pilih langsung dari galeri HP atau komputer.
+            </p>
+            <div
+              id="modalImagePreviewWrap"
+              class="hidden mt-3 rounded-xl overflow-hidden border border-slate-200 bg-slate-50 aspect-[3/4] max-h-48 mx-auto relative"
+            >
+              <img
+                id="modalImagePreview"
+                src=""
+                alt="Preview"
+                class="w-full h-full object-contain"
+              />
+            </div>
+          </div>
+
+          <div class="flex justify-end gap-2 pt-3 border-t border-slate-100">
+            <button
+              type="button"
+              onclick="closePhotoModal()"
+              class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold cursor-pointer"
+            >
+              Batal
+            </button>
+            <button
+              type="submit"
+              class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold cursor-pointer"
+            >
+              Simpan Foto
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- Modal Konfirmasi Custom (Pengganti confirm()) -->
+    <div
+      id="confirmModal"
+      class="no-print fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4"
+    >
+      <div
+        class="bg-white w-full max-w-sm rounded-2xl shadow-2xl p-5 space-y-4"
+      >
+        <h3 id="confirmTitle" class="text-base font-bold text-slate-800">
+          Konfirmasi
+        </h3>
+        <p id="confirmMessage" class="text-sm text-slate-600">
+          Apakah Anda yakin?
+        </p>
+        <div class="flex justify-end gap-2 pt-2">
+          <button
+            onclick="closeConfirmModal()"
+            class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold cursor-pointer"
+          >
+            Batal
+          </button>
+          <button
+            id="confirmYesBtn"
+            class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-semibold cursor-pointer"
+          >
+            Ya, Hapus
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      // =========================================================================
+      // STATE & DATA AWAL (Pre-loaded dummy/placeholder)
+      // =========================================================================
+      const uid = () => "id_" + Math.random().toString(36).slice(2, 10);
+
+      let state = {
+        settings: {
+          labelSize: 18,
+          labelColor: "#ffffff",
+          photoFit: "cover",
+        },
+        sections: [
+          {
+            id: "sec_awal",
+            title: "Pembersihan Lahan",
+            subtitle: "Kelompok Tani Soko Indah",
+            pageBreak: false,
+            photos: [
+              {
+                id: "ph_demo_1",
+                name: "Anita Sayow",
+                src: "https://placehold.co/600x800/1e5631/ffffff?text=Contoh+Foto+1%0A(Klik+Edit+untuk+Ganti)",
+              },
+              {
+                id: "ph_demo_2",
+                name: "Admi Sual",
+                src: "https://placehold.co/600x800/2e7d32/ffffff?text=Contoh+Foto+2%0A(Klik+Edit+untuk+Ganti)",
+              },
+            ],
+          },
+        ],
+      };
+
+      // Variabel bantu untuk upload & drag-drop
+      let tempImageDataUrl = "";
+      let dragPayload = null;
+      let confirmCallback = null;
+
+      // =========================================================================
+      // UTILITAS UI (Toast & Modal Konfirmasi)
+      // =========================================================================
+      let toastTimer = null;
+      function showToast(msg) {
+        const el = document.getElementById("toast");
+        const text = document.getElementById("toastMessage");
+        text.textContent = msg;
+        el.classList.remove("hidden");
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          el.classList.add("hidden");
+        }, 2800);
+      }
+
+      function askConfirm(title, message, onConfirm) {
+        document.getElementById("confirmTitle").textContent = title;
+        document.getElementById("confirmMessage").textContent = message;
+        confirmCallback = onConfirm;
+        const modal = document.getElementById("confirmModal");
+        modal.classList.remove("hidden");
+        modal.classList.add("flex");
+      }
+
+      function closeConfirmModal() {
+        const modal = document.getElementById("confirmModal");
+        modal.classList.add("hidden");
+        modal.classList.remove("flex");
+        confirmCallback = null;
+      }
+
+      document.getElementById("confirmYesBtn").addEventListener("click", () => {
+        if (typeof confirmCallback === "function") {
+          confirmCallback();
+        }
+        closeConfirmModal();
+      });
+
+      // =========================================================================
+      // PENGATURAN GLOBAL (Ukuran/Warna Nama & Mode Foto)
+      // =========================================================================
+      function updateGlobalSettings() {
+        const size = Number(document.getElementById("labelSize").value);
+        const color = document.getElementById("labelColor").value;
+        const fit = document.getElementById("photoFit").value;
+
+        state.settings.labelSize = size;
+        state.settings.labelColor = color;
+        state.settings.photoFit = fit;
+
+        document.getElementById("labelSizeVal").textContent = size + "px";
+        renderReport();
+      }
+
+      function printReport() {
+        try {
+          window.print();
+        } catch (err) {
+          showToast("Tidak dapat membuka dialog cetak di browser ini.");
+        }
+      }
+
+      function openResetConfirm() {
+        askConfirm(
+          "Reset Semua Laporan?",
+          "Seluruh header bagian dan foto yang sudah dimasukkan akan dihapus.",
+          () => {
+            state.sections = [
+              {
+                id: uid(),
+                title: "Pembersihan Lahan",
+                subtitle: "Kelompok Tani Soko Indah",
+                pageBreak: false,
+                photos: [],
+              },
+            ];
+            renderReport();
+            showToast("Laporan berhasil direset.");
+          },
+        );
+      }
+
+      // =========================================================================
+      // RENDER HALAMAN LAPORAN A4
+      // =========================================================================
+      function escapeHtml(str) {
+        return String(str || "")
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;");
+      }
+
+      function renderReport() {
+        const container = document.getElementById("reportSheet");
+        container.innerHTML = "";
+
+        if (state.sections.length === 0) {
+          container.innerHTML = `
+          <div class="no-print py-24 text-center text-slate-500">
+            <p class="font-semibold text-base mb-2">Belum ada bagian laporan.</p>
+            <button onclick="openHeaderModal()" class="px-4 py-2 rounded-lg bg-emerald-600 text-white text-sm font-semibold cursor-pointer">
+              + Tambah Header Bagian Baru
+            </button>
+          </div>
+        `;
+          return;
+        }
+
+        state.sections.forEach((sec, secIndex) => {
+          const secEl = document.createElement("section");
+          if (sec.pageBreak && secIndex > 0) {
+            secEl.classList.add("page-break-before");
+          }
+
+          // Header Bagian
+          const headerEl = document.createElement("div");
+          headerEl.className =
+            "section-header text-center" +
+            (secIndex === 0 ? " first-section" : "");
+          headerEl.innerHTML = `
+          <div class="hover-actions no-print absolute right-0 top-0 flex items-center gap-1 bg-white/95 rounded-lg border border-slate-200 p-1 shadow-sm">
+            <button title="Tambah foto ke bagian ini" onclick="openPhotoModal('${sec.id}')" class="p-1.5 rounded hover:bg-emerald-50 text-emerald-700 cursor-pointer">
+              <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+              </svg>
+            </button>
+            <button title="Edit header" onclick="openHeaderModal('${sec.id}')" class="p-1.5 rounded hover:bg-blue-50 text-blue-700 cursor-pointer">
+              <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+              </svg>
+            </button>
+            <button title="Hapus bagian" onclick="deleteHeader('${sec.id}')" class="p-1.5 rounded hover:bg-rose-50 text-rose-600 cursor-pointer">
+              <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+              </svg>
+            </button>
+          </div>
+          <h2 class="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight leading-snug">${escapeHtml(sec.title)}</h2>
+          ${sec.subtitle ? `<p class="text-sm sm:text-base font-medium text-slate-600 mt-0.5">${escapeHtml(sec.subtitle)}</p>` : ""}
+          ${sec.pageBreak && secIndex > 0 ? `<span class="no-print inline-block mt-1 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider bg-slate-100 text-slate-500 rounded-full">Halaman Baru (Page Break)</span>` : ""}
+        `;
+          secEl.appendChild(headerEl);
+
+          // Grid Foto 2x2
+          const gridEl = document.createElement("div");
+          gridEl.className = "photo-grid";
+
+          sec.photos.forEach((ph) => {
+            const card = document.createElement("div");
+            card.className = "photo-card";
+            card.setAttribute("draggable", "true");
+            card.dataset.secId = sec.id;
+            card.dataset.photoId = ph.id;
+
+            // Event Drag & Drop untuk menukar urutan foto
+            card.addEventListener("dragstart", (e) => {
+              dragPayload = { secId: sec.id, photoId: ph.id };
+              card.classList.add("dragging");
+              e.dataTransfer.effectAllowed = "move";
+            });
+            card.addEventListener("dragend", () => {
+              card.classList.remove("dragging");
+              document
+                .querySelectorAll(".drag-over")
+                .forEach((el) => el.classList.remove("drag-over"));
+              dragPayload = null;
+            });
+            card.addEventListener("dragover", (e) => {
+              e.preventDefault();
+              if (dragPayload && dragPayload.photoId !== ph.id) {
+                card.classList.add("drag-over");
+              }
+            });
+            card.addEventListener("dragleave", () => {
+              card.classList.remove("drag-over");
+            });
+            card.addEventListener("drop", (e) => {
+              e.preventDefault();
+              card.classList.remove("drag-over");
+              if (!dragPayload || dragPayload.photoId === ph.id) return;
+              swapPhotos(dragPayload.secId, dragPayload.photoId, sec.id, ph.id);
+            });
+
+            const imgFitClass =
+              state.settings.photoFit === "contain"
+                ? "object-contain"
+                : "object-cover";
+
+            card.innerHTML = `
+            <div class="photo-frame">
+              <img src="${ph.src}" alt="${escapeHtml(ph.name)}" class="${imgFitClass}" onerror="this.src='https://placehold.co/600x800/e2e8f0/475569?text=Foto+Tidak+Ditemukan'" />
+              <div class="member-name-label" style="font-size: ${state.settings.labelSize}px; color: ${state.settings.labelColor};">
+                ${escapeHtml(ph.name)}
+              </div>
+            </div>
+            <!-- Tombol Edit / Hapus Foto saat hover -->
+            <div class="hover-actions no-print absolute top-2 left-2 flex items-center gap-1 bg-white/95 rounded-lg p-1 shadow border border-slate-200">
+              <button title="Edit nama/foto" onclick="openPhotoModal('${sec.id}', '${ph.id}')" class="p-1.5 rounded hover:bg-blue-50 text-blue-700 cursor-pointer">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                </svg>
+              </button>
+              <button title="Hapus foto" onclick="deletePhoto('${sec.id}', '${ph.id}')" class="p-1.5 rounded hover:bg-rose-50 text-rose-600 cursor-pointer">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                </svg>
+              </button>
+            </div>
+          `;
+            gridEl.appendChild(card);
+          });
+
+          // Slot Tambah Foto Cepat (Hanya tampil di layar, hilang saat dicetak)
+          const emptySlot = document.createElement("button");
+          emptySlot.type = "button";
+          emptySlot.onclick = () => openPhotoModal(sec.id);
+          emptySlot.className =
+            "empty-slot-hint no-print border-2 border-dashed border-slate-300 hover:border-emerald-500 hover:bg-emerald-50/40 rounded-lg min-h-[200px] flex flex-col items-center justify-center gap-2 text-slate-400 hover:text-emerald-600 transition p-4 cursor-pointer";
+          emptySlot.innerHTML = `
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-8 h-8" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+          </svg>
+          <span class="text-xs font-semibold">Tambah Foto ke "${escapeHtml(sec.title)}"</span>
+        `;
+          gridEl.appendChild(emptySlot);
+
+          secEl.appendChild(gridEl);
+          container.appendChild(secEl);
+        });
+      }
+
+      // =========================================================================
+      // CRUD HEADER BAGIAN
+      // =========================================================================
+      function openHeaderModal(sectionId = "") {
+        const modal = document.getElementById("headerModal");
+        const titleEl = document.getElementById("headerModalTitle");
+        const idInput = document.getElementById("editHeaderId");
+        const titleInput = document.getElementById("headerTitleInput");
+        const subtitleInput = document.getElementById("headerSubtitleInput");
+        const pageBreakInput = document.getElementById("headerPageBreakInput");
+
+        if (sectionId) {
+          const sec = state.sections.find((s) => s.id === sectionId);
+          if (!sec) return;
+          titleEl.textContent = "Edit Header Bagian";
+          idInput.value = sec.id;
+          titleInput.value = sec.title;
+          subtitleInput.value = sec.subtitle || "";
+          pageBreakInput.checked = !!sec.pageBreak;
+        } else {
+          titleEl.textContent = "Tambah Header Bagian Baru";
+          idInput.value = "";
+          titleInput.value = "";
+          subtitleInput.value =
+            state.sections[0]?.subtitle || "Kelompok Tani Soko Indah";
+          pageBreakInput.checked = state.sections.length > 0;
+        }
+
+        modal.classList.remove("hidden");
+        modal.classList.add("flex");
+        setTimeout(() => titleInput.focus(), 50);
+      }
+
+      function closeHeaderModal() {
+        const modal = document.getElementById("headerModal");
+        modal.classList.add("hidden");
+        modal.classList.remove("flex");
+      }
+
+      function saveHeader(e) {
+        e.preventDefault();
+        const id = document.getElementById("editHeaderId").value;
+        const title = document.getElementById("headerTitleInput").value.trim();
+        const subtitle = document
+          .getElementById("headerSubtitleInput")
+          .value.trim();
+        const pageBreak = document.getElementById(
+          "headerPageBreakInput",
+        ).checked;
+
+        if (!title) return;
+
+        if (id) {
+          const sec = state.sections.find((s) => s.id === id);
+          if (sec) {
+            sec.title = title;
+            sec.subtitle = subtitle;
+            sec.pageBreak = pageBreak;
+            showToast("Header bagian diperbarui.");
+          }
+        } else {
+          state.sections.push({
+            id: uid(),
+            title,
+            subtitle,
+            pageBreak,
+            photos: [],
+          });
+          showToast("Header bagian baru ditambahkan.");
+        }
+
+        closeHeaderModal();
+        renderReport();
+      }
+
+      function deleteHeader(sectionId) {
+        const sec = state.sections.find((s) => s.id === sectionId);
+        if (!sec) return;
+        askConfirm(
+          "Hapus Bagian Ini?",
+          `Bagian "${sec.title}" beserta ${sec.photos.length} foto di dalamnya akan dihapus.`,
+          () => {
+            state.sections = state.sections.filter((s) => s.id !== sectionId);
+            renderReport();
+            showToast("Bagian berhasil dihapus.");
+          },
+        );
+      }
+
+      // =========================================================================
+      // CRUD FOTO & DRAG-DROP
+      // =========================================================================
+      function openPhotoModal(sectionId = "", photoId = "") {
+        if (state.sections.length === 0) {
+          showToast("Tambahkan header bagian terlebih dahulu.");
+          openHeaderModal();
+          return;
+        }
+
+        const modal = document.getElementById("photoModal");
+        const modalTitle = document.getElementById("photoModalTitle");
+        const secSelect = document.getElementById("photoSectionSelect");
+        const editSecInput = document.getElementById("editPhotoSectionId");
+        const editPhotoInput = document.getElementById("editPhotoId");
+        const nameInput = document.getElementById("photoMemberName");
+        const fileInput = document.getElementById("photoFileInput");
+        const previewWrap = document.getElementById("modalImagePreviewWrap");
+        const previewImg = document.getElementById("modalImagePreview");
+        const fileHint = document.getElementById("photoFileHint");
+
+        // Isi opsi dropdown bagian
+        secSelect.innerHTML = state.sections
+          .map((s) => `<option value="${s.id}">${escapeHtml(s.title)}</option>`)
+          .join("");
+
+        fileInput.value = "";
+        tempImageDataUrl = "";
+
+        if (photoId && sectionId) {
+          const sec = state.sections.find((s) => s.id === sectionId);
+          const ph = sec?.photos.find((p) => p.id === photoId);
+          if (!ph) return;
+
+          modalTitle.textContent = "Edit Foto & Nama Anggota";
+          editSecInput.value = sectionId;
+          editPhotoInput.value = photoId;
+          secSelect.value = sectionId;
+          nameInput.value = ph.name;
+          previewImg.src = ph.src;
+          previewWrap.classList.remove("hidden");
+          fileInput.required = false;
+          fileHint.textContent =
+            "Biarkan kosong jika tidak ingin mengganti gambar.";
+        } else {
+          modalTitle.textContent = "Tambah Foto Anggota";
+          editSecInput.value = "";
+          editPhotoInput.value = "";
+          // Default ke bagian yang diklik atau bagian terakhir
+          secSelect.value =
+            sectionId || state.sections[state.sections.length - 1].id;
+          nameInput.value = "";
+          previewWrap.classList.add("hidden");
+          previewImg.src = "";
+          fileInput.required = true;
+          fileHint.textContent =
+            "Pilih file foto dari komputer atau galeri HP.";
+        }
+
+        modal.classList.remove("hidden");
+        modal.classList.add("flex");
+        setTimeout(() => nameInput.focus(), 50);
+      }
+
+      function closePhotoModal() {
+        const modal = document.getElementById("photoModal");
+        modal.classList.add("hidden");
+        modal.classList.remove("flex");
+      }
+
+      function previewSelectedFile(e) {
+        const file = e.target.files?.[0];
+        if (!file) return;
+
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          tempImageDataUrl = ev.target.result;
+          document.getElementById("modalImagePreview").src = tempImageDataUrl;
+          document
+            .getElementById("modalImagePreviewWrap")
+            .classList.remove("hidden");
+        };
+        reader.readAsDataURL(file);
+      }
+
+      function savePhoto(e) {
+        e.preventDefault();
+        const targetSecId = document.getElementById("photoSectionSelect").value;
+        const oldSecId = document.getElementById("editPhotoSectionId").value;
+        const photoId = document.getElementById("editPhotoId").value;
+        const memberName = document
+          .getElementById("photoMemberName")
+          .value.trim();
+
+        const targetSec = state.sections.find((s) => s.id === targetSecId);
+        if (!targetSec || !memberName) return;
+
+        if (photoId && oldSecId) {
+          // Mode Edit
+          const oldSec = state.sections.find((s) => s.id === oldSecId);
+          const phIndex =
+            oldSec?.photos.findIndex((p) => p.id === photoId) ?? -1;
+          if (oldSec && phIndex > -1) {
+            const updatedPhoto = {
+              ...oldSec.photos[phIndex],
+              name: memberName,
+              src: tempImageDataUrl || oldSec.photos[phIndex].src,
+            };
+            if (oldSecId === targetSecId) {
+              oldSec.photos[phIndex] = updatedPhoto;
+            } else {
+              oldSec.photos.splice(phIndex, 1);
+              targetSec.photos.push(updatedPhoto);
+            }
+            showToast("Data foto berhasil diperbarui.");
+          }
+        } else {
+          // Mode Tambah Baru
+          if (!tempImageDataUrl) {
+            showToast("Silakan pilih file foto terlebih dahulu.");
+            return;
+          }
+          targetSec.photos.push({
+            id: uid(),
+            name: memberName,
+            src: tempImageDataUrl,
+          });
+          showToast("Foto berhasil ditambahkan ke laporan.");
+        }
+
+        closePhotoModal();
+        renderReport();
+      }
+
+      function deletePhoto(sectionId, photoId) {
+        const sec = state.sections.find((s) => s.id === sectionId);
+        const ph = sec?.photos.find((p) => p.id === photoId);
+        if (!sec || !ph) return;
+
+        askConfirm(
+          "Hapus Foto?",
+          `Foto atas nama "${ph.name}" akan dihapus dari bagian "${sec.title}".`,
+          () => {
+            sec.photos = sec.photos.filter((p) => p.id !== photoId);
+            renderReport();
+            showToast("Foto dihapus.");
+          },
+        );
+      }
+
+      function swapPhotos(srcSecId, srcPhotoId, dstSecId, dstPhotoId) {
+        const srcSec = state.sections.find((s) => s.id === srcSecId);
+        const dstSec = state.sections.find((s) => s.id === dstSecId);
+        if (!srcSec || !dstSec) return;
+
+        const srcIdx = srcSec.photos.findIndex((p) => p.id === srcPhotoId);
+        const dstIdx = dstSec.photos.findIndex((p) => p.id === dstPhotoId);
+        if (srcIdx === -1 || dstIdx === -1) return;
+
+        const temp = srcSec.photos[srcIdx];
+        srcSec.photos[srcIdx] = dstSec.photos[dstIdx];
+        dstSec.photos[dstIdx] = temp;
+
+        renderReport();
+        showToast("Urutan foto ditukar.");
+      }
+
+      // Inisialisasi awal saat halaman dimuat
+      window.addEventListener("DOMContentLoaded", () => {
+        renderReport();
+      });
+    </script>
+  </body>
+</html>
