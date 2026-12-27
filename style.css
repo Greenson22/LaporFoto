@@ -1,0 +1,202 @@
+body {
+  font-family: "Inter", sans-serif;
+  background-color: #eef2f6;
+  color: #1e293b;
+  margin: 0;
+}
+
+/* Styling Area Kertas A4 di Layar */
+.report-sheet {
+  width: 100%;
+  max-width: 210mm;
+  min-height: 297mm;
+  background: #ffffff;
+  margin: 0 auto;
+  padding: 14mm 12mm;
+  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.12);
+  border-radius: 6px;
+  box-sizing: border-box;
+}
+
+/* Header Bagian */
+.section-header {
+  border-bottom: 1.5px solid #cbd5e1;
+  padding-bottom: 6px;
+  margin-bottom: 14px;
+  margin-top: 20px;
+  position: relative;
+  break-after: avoid;
+  page-break-after: avoid;
+}
+
+.section-header.first-section {
+  margin-top: 0;
+}
+
+/* Grid Foto 2x2 */
+.photo-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+/* Kartu / Bingkai Foto Persis Seperti Contoh PDF */
+.photo-card {
+  background: #ffffff;
+  padding: 6px;
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.14);
+  position: relative;
+  cursor: grab;
+  break-inside: avoid;
+  page-break-inside: avoid;
+  transition:
+    transform 0.15s ease,
+    box-shadow 0.15s ease;
+}
+
+.photo-card:active {
+  cursor: grabbing;
+}
+
+.empty-slot-hint.drag-over {
+  border-color: #16a34a !important;
+  background-color: #dcfce7 !important;
+  color: #15803d !important;
+}
+
+.photo-card.dragging {
+  opacity: 0.45;
+  transform: scale(0.98);
+  border: 2px dashed #16a34a;
+}
+
+.photo-card.drag-over {
+  border: 2px solid #16a34a;
+  box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.25);
+}
+
+/* Wadah rasio potret agar seragam & teks GPS bawah tetap aman */
+.photo-frame {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  background-color: #f8fafc;
+  overflow: hidden;
+}
+
+.photo-frame img {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+/* Label Nama di Pojok Kanan Atas */
+.member-name-label {
+  position: absolute;
+  top: 10px;
+  right: 12px;
+  max-width: 85%;
+  text-align: right;
+  font-weight: 800;
+  line-height: 1.2;
+  pointer-events: none;
+  text-shadow:
+    0 1px 3px rgba(0, 0, 0, 0.95),
+    0 0 8px rgba(0, 0, 0, 0.75);
+  word-wrap: break-word;
+}
+
+/* Tombol Aksi Hover pada Header & Foto */
+.hover-actions {
+  opacity: 0;
+  transition: opacity 0.18s ease;
+}
+
+.section-header:hover .hover-actions,
+.photo-card:hover .hover-actions {
+  opacity: 1;
+}
+
+/* Page Break Manual */
+.page-break-before {
+  border-top: 2px dashed #94a3b8;
+  padding-top: 16px;
+}
+
+/* Responsive untuk layar HP */
+@media (max-width: 640px) {
+  .report-sheet {
+    padding: 16px 12px;
+    min-height: auto;
+  }
+  .photo-grid {
+    gap: 10px;
+  }
+  .hover-actions {
+    opacity: 1;
+  }
+}
+
+/* ATURAN CETAK KE PDF (A4) */
+@page {
+  size: A4 portrait;
+  margin: 10mm;
+}
+
+@media print {
+  body {
+    background: #ffffff !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .print-wrapper {
+    padding: 0 !important;
+    margin: 0 !important;
+    max-width: 100% !important;
+  }
+
+  .report-sheet {
+    max-width: 100% !important;
+    width: 100% !important;
+    min-height: auto !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    box-shadow: none !important;
+    border-radius: 0 !important;
+  }
+
+  .section-header {
+    margin-top: 8px;
+    margin-bottom: 10px;
+  }
+
+  .page-break-before {
+    break-before: page !important;
+    page-break-before: always !important;
+    border-top: none !important;
+    padding-top: 0 !important;
+    margin-top: 0 !important;
+  }
+
+  .photo-grid {
+    gap: 12px;
+  }
+
+  .photo-card {
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.18) !important;
+    border: 1px solid #d1d5db !important;
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+
+  .hover-actions,
+  .empty-slot-hint {
+    display: none !important;
+  }
+}
