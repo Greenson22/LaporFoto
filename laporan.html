@@ -382,6 +382,108 @@
       </button>
     </div>
 
+    <!-- Tombol Tab Laci Sementara (Sisi Kiri) -->
+    <button
+      id="stagingToggleBtn"
+      onclick="toggleStagingDrawer()"
+      class="no-print fixed left-0 top-1/2 -translate-y-1/2 z-40 flex flex-col items-center gap-1.5 px-2 py-3 rounded-r-xl bg-white hover:bg-emerald-50 text-slate-700 border border-l-0 border-slate-300 shadow-lg transition cursor-pointer"
+      title="Buka / Tutup Laci Sementara"
+    >
+      <svg
+        xmlns="http://www.w3.org/2000/svg"
+        class="w-5 h-5 text-emerald-600"
+        fill="none"
+        viewBox="0 0 24 24"
+        stroke="currentColor"
+        stroke-width="2"
+      >
+        <path
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0v5a2 2 0 01-2 2H6a2 2 0 01-2-2v-5m16 0h-2.586a1 1 0 00-.707.293l-2.414 2.414a1 1 0 01-.707.293h-3.172a1 1 0 01-.707-.293l-2.414-2.414A1 1 0 006.586 13H4"
+        />
+      </svg>
+      <span
+        class="text-[10px] font-bold uppercase tracking-wider [writing-mode:vertical-rl] rotate-180"
+        >Laci</span
+      >
+      <span
+        id="stagingCountBadge"
+        class="hidden min-w-[18px] h-[18px] px-1 rounded-full bg-emerald-600 text-white text-[10px] font-bold flex items-center justify-center"
+        >0</span
+      >
+    </button>
+
+    <!-- Laci Sementara (Slide-out dari Kiri) -->
+    <aside
+      id="stagingDrawer"
+      class="no-print fixed top-0 left-0 h-full w-72 sm:w-80 bg-white border-r border-slate-200 shadow-2xl z-50 transform -translate-x-full transition-transform duration-200 ease-out flex flex-col"
+    >
+      <div
+        class="px-4 py-3 border-b border-slate-200 flex items-center justify-between bg-slate-50"
+      >
+        <div>
+          <h2 class="text-sm font-bold text-slate-800 flex items-center gap-1.5">
+            <span>Laci Sementara</span>
+            <span
+              id="stagingHeaderCount"
+              class="text-xs font-semibold text-emerald-700 bg-emerald-100 px-1.5 py-0.5 rounded-full"
+              >0</span
+            >
+          </h2>
+          <p class="text-[11px] text-slate-500">
+            Seret foto ke sini untuk dipindahkan nanti
+          </p>
+        </div>
+        <button
+          onclick="toggleStagingDrawer(false)"
+          class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200 transition cursor-pointer"
+          title="Tutup laci"
+        >
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            class="w-5 h-5"
+            fill="none"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+            stroke-width="2"
+          >
+            <path
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              d="M6 18L18 6M6 6l12 12"
+            />
+          </svg>
+        </button>
+      </div>
+
+      <div id="stagingDropZone" class="flex-1 overflow-y-auto p-3 flex flex-col gap-3 transition-colors">
+        <div
+          id="stagingEmptyHint"
+          class="border-2 border-dashed border-slate-300 rounded-xl p-6 text-center text-slate-400 text-xs flex flex-col items-center gap-2"
+        >
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            class="w-8 h-8 opacity-70"
+            fill="none"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+            stroke-width="1.5"
+          >
+            <path
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0v5a2 2 0 01-2 2H6a2 2 0 01-2-2v-5m16 0h-2.586a1 1 0 00-.707.293l-2.414 2.414a1 1 0 01-.707.293h-3.172a1 1 0 01-.707-.293l-2.414-2.414A1 1 0 006.586 13H4"
+            />
+          </svg>
+          <span class="font-medium text-slate-500">Laci masih kosong</span>
+          <span>Seret foto dari kertas ke sini untuk menyimpan sementara, lalu seret ke bagian tujuan.</span>
+        </div>
+
+        <div id="stagingList" class="grid grid-cols-2 gap-2.5"></div>
+      </div>
+    </aside>
+
     <!-- Area Pratinjau Laporan A4 -->
     <main class="print-wrapper flex-1 py-6 px-3 sm:px-6 overflow-auto">
       <div id="reportSheet" class="report-sheet">

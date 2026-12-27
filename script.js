@@ -12,6 +12,8 @@ const PAPER_SIZES = {
   a3: { label: "A3", width: "297mm", height: "420mm" },
 };
 
+const STAGING_ID = "__staging__";
+
 let state = {
   projectName: "Laporan Kelompok Tani",
   settings: {
@@ -20,6 +22,7 @@ let state = {
     photoFit: "cover",
     paperSize: "a4",
   },
+  staging: [],
   sections: [
     {
       id: "sec_awal",
@@ -748,15 +751,55 @@ function movePhoto(sectionId, photoId, direction) {
 }
 
 function movePhotoToSection(srcSecId, srcPhotoId, dstSecId) {
-  const srcSec = state.sections.find((s) => s.id === srcSecId);
   const dstSec = state.sections.find((s) => s.id === dstSecId);
-  if (!srcSec || !dstSec) return;
+  if (!dstSec) return;
+
+  if (srcSecId === STAGING_ID) {
+    const srcIdx = state.staging.findIndex((p) => p.id === srcPhotoId);
+    if (srcIdx === -1) return;
+    const [moved] = state.staging.splice(srcIdx, 1);
+    dstSec.photos.push(moved);
+    renderReport();
+    renderStaging();
+    showToast(`Foto dipindahkan ke "${dstSec.title}".`);
+    return;
+  }
+
+  const srcSec = state.sections.find((s) => s.id === srcSecId);
+  if (!srcSec) return;
   const srcIdx = srcSec.photos.findIndex((p) => p.id === srcPhotoId);
   if (srcIdx === -1) return;
   const [moved] = srcSec.photos.splice(srcIdx, 1);
   dstSec.photos.push(moved);
   renderReport();
   showToast(`Foto dipindahkan ke "${dstSec.title}".`);
+}
+
+function movePhotoToStaging(srcSecId, srcPhotoId) {
+  if (srcSecId === STAGING_ID) return;
+  const srcSec = state.sections.find((s) => s.id === srcSecId);
+  if (!srcSec) return;
+  const srcIdx = srcSec.photos.findIndex((p) => p.id === srcPhotoId);
+  if (srcIdx === -1) return;
+  const [moved] = srcSec.photos.splice(srcIdx, 1);
+  state.staging.push(moved);
+  renderReport();
+  renderStaging();
+  showToast("Foto disimpan ke Laci Sementara.");
+}
+
+function deleteStagingPhoto(photoId) {
+  const ph = state.staging.find((p) => p.id === photoId);
+  if (!ph) return;
+  askConfirm(
+    "Hapus Foto?",
+    `Foto atas nama "${ph.name}" akan dihapus dari Laci Sementara.`,
+    () => {
+      state.staging = state.staging.filter((p) => p.id !== photoId);
+      renderStaging();
+      showToast("Foto dihapus dari laci.");
+    },
+  );
 }
 
 function deletePhoto(sectionId, photoId) {
@@ -776,13 +819,28 @@ function deletePhoto(sectionId, photoId) {
 }
 
 function swapPhotos(srcSecId, srcPhotoId, dstSecId, dstPhotoId) {
-  const srcSec = state.sections.find((s) => s.id === srcSecId);
   const dstSec = state.sections.find((s) => s.id === dstSecId);
-  if (!srcSec || !dstSec) return;
+  if (!dstSec) return;
+  const dstIdx = dstSec.photos.findIndex((p) => p.id === dstPhotoId);
+  if (dstIdx === -1) return;
+
+  if (srcSecId === STAGING_ID) {
+    const srcIdx = state.staging.findIndex((p) => p.id === srcPhotoId);
+    if (srcIdx === -1) return;
+    const temp = state.staging[srcIdx];
+    state.staging[srcIdx] = dstSec.photos[dstIdx];
+    dstSec.photos[dstIdx] = temp;
+    renderReport();
+    renderStaging();
+    showToast("Foto ditukar dengan Laci Sementara.");
+    return;
+  }
+
+  const srcSec = state.sections.find((s) => s.id === srcSecId);
+  if (!srcSec) return;
 
   const srcIdx = srcSec.photos.findIndex((p) => p.id === srcPhotoId);
-  const dstIdx = dstSec.photos.findIndex((p) => p.id === dstPhotoId);
-  if (srcIdx === -1 || dstIdx === -1) return;
+  if (srcIdx === -1) return;
 
   const temp = srcSec.photos[srcIdx];
   srcSec.photos[srcIdx] = dstSec.photos[dstIdx];
@@ -892,9 +950,11 @@ function loadProjectFile(e) {
         paperSize: data.settings?.paperSize || "a4",
       };
       state.sections = data.sections;
+      state.staging = Array.isArray(data.staging) ? data.staging : [];
 
       syncSettingsControls();
       renderReport();
+      renderStaging();
       showToast(`Proyek "${state.projectName}" berhasil dimuat.`);
     } catch (err) {
       showToast("Gagal membaca file proyek (.json).");
@@ -950,9 +1010,102 @@ function toggleToolbar() {
   }
 }
 
+// =========================================================================
+// LACI SEMENTARA (STAGING DRAWER)
+// =========================================================================
+let isStagingOpen = false;
+
+function toggleStagingDrawer(forceState) {
+  isStagingOpen =
+    typeof forceState === "boolean" ? forceState : !isStagingOpen;
+  const drawer = document.getElementById("stagingDrawer");
+  if (!drawer) return;
+  if (isStagingOpen) {
+    drawer.classList.remove("-translate-x-full");
+  } else {
+    drawer.classList.add("-translate-x-full");
+  }
+}
+
+function renderStaging() {
+  const listEl = document.getElementById("stagingList");
+  const emptyHint = document.getElementById("stagingEmptyHint");
+  const badge = document.getElementById("stagingCountBadge");
+  const headerCount = document.getElementById("stagingHeaderCount");
+  if (!listEl) return;
+
+  const count = state.staging.length;
+  if (headerCount) headerCount.textContent = String(count);
+  if (badge) {
+    badge.textContent = String(count);
+    if (count > 0) {
+      badge.classList.remove("hidden");
+    } else {
+      badge.classList.add("hidden");
+    }
+  }
+  if (emptyHint) {
+    emptyHint.classList.toggle("hidden", count > 0);
+  }
+
+  listEl.innerHTML = "";
+  state.staging.forEach((ph) => {
+    const item = document.createElement("div");
+    item.className =
+      "relative bg-white border border-slate-200 rounded-lg p-1.5 shadow-xs cursor-grab active:cursor-grabbing group hover:border-emerald-400 transition";
+    item.setAttribute("draggable", "true");
+
+    item.addEventListener("dragstart", (e) => {
+      dragPayload = { secId: STAGING_ID, photoId: ph.id };
+      item.classList.add("opacity-50");
+      e.dataTransfer.effectAllowed = "move";
+    });
+    item.addEventListener("dragend", () => {
+      item.classList.remove("opacity-50");
+      document
+        .querySelectorAll(".drag-over, .staging-drop-active")
+        .forEach((el) => {
+          el.classList.remove("drag-over", "staging-drop-active");
+        });
+      dragPayload = null;
+    });
+
+    item.innerHTML = `
+      <div class="aspect-[3/4] w-full overflow-hidden rounded bg-slate-100">
+        <img src="${ph.src}" alt="${escapeHtml(ph.name)}" class="w-full h-full object-cover pointer-events-none" />
+      </div>
+      <div class="mt-1 text-[11px] font-semibold text-slate-700 truncate text-center" title="${escapeHtml(ph.name)}">${escapeHtml(ph.name)}</div>
+      <button type="button" onclick="event.stopPropagation(); deleteStagingPhoto('${ph.id}')" title="Hapus dari laci" class="absolute top-2 right-2 w-5 h-5 rounded-full bg-rose-600/90 hover:bg-rose-700 text-white text-xs font-bold flex items-center justify-center opacity-0 group-hover:opacity-100 transition cursor-pointer">×</button>
+    `;
+    listEl.appendChild(item);
+  });
+}
+
+function initStagingDropZone() {
+  const dropZone = document.getElementById("stagingDropZone");
+  if (!dropZone) return;
+
+  dropZone.addEventListener("dragover", (e) => {
+    if (!dragPayload || dragPayload.secId === STAGING_ID) return;
+    e.preventDefault();
+    dropZone.classList.add("staging-drop-active");
+  });
+  dropZone.addEventListener("dragleave", () => {
+    dropZone.classList.remove("staging-drop-active");
+  });
+  dropZone.addEventListener("drop", (e) => {
+    e.preventDefault();
+    dropZone.classList.remove("staging-drop-active");
+    if (!dragPayload || dragPayload.secId === STAGING_ID) return;
+    movePhotoToStaging(dragPayload.secId, dragPayload.photoId);
+  });
+}
+
 // Inisialisasi awal saat halaman dimuat
 window.addEventListener("DOMContentLoaded", () => {
   applyPaperSize(state.settings.paperSize);
   setPaperZoom(paperZoom);
+  initStagingDropZone();
   renderReport();
+  renderStaging();
 });

@@ -65,6 +65,11 @@ body {
   color: #15803d !important;
 }
 
+.staging-drop-active {
+  border-color: #16a34a !important;
+  background-color: #dcfce7 !important;
+}
+
 .photo-card.dragging {
   opacity: 0.45;
   transform: scale(0.98);
