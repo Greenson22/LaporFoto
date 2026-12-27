@@ -1094,7 +1094,19 @@ function loadProjectFile(e) {
         gridCols: Number(data.settings?.gridCols) || 2,
       };
       state.sections = data.sections;
-      state.staging = Array.isArray(data.staging) ? data.staging : [];
+      if (Array.isArray(data.staging)) {
+        state.staging = data.staging;
+      }
+
+      // Pastikan foto yang berada di Laci Sementara tidak ikut muncul di kertas
+      const stagingIds = new Set(state.staging.map((p) => p.id));
+      if (stagingIds.size > 0) {
+        state.sections.forEach((sec) => {
+          if (Array.isArray(sec.photos)) {
+            sec.photos = sec.photos.filter((p) => !stagingIds.has(p.id));
+          }
+        });
+      }
 
       syncSettingsControls();
       renderReport();
